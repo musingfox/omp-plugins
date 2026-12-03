@@ -33,7 +33,7 @@
 7. extension 讀回寫入結果；失敗時顯示警告，不能宣稱成功。
 8. 未綁定的 session 不寫入 vault。
 
-本版不新增任務資料庫，不整合 `cf`，不自動把任務改為 done，不自動 archive。保留既有 obw-init、obw-jot、obw-pm 的 OMP 行為，不重寫 PM engine。
+本版不新增任務資料庫，不自動把任務改為 done，不自動 archive。保留既有 obw-init、obw-jot、obw-pm 的 OMP 行為，不重寫 PM engine。
 
 本版先不實作自動結果回寫、CC 版的 Bash 字串解析式自動綁定、permission event 回寫、Mermaid 新功能、手機 launcher 或 RPC 卡片 UI。現有 Mermaid 功能不在此次修改中移除。需要等待使用者批准時，第一版不保證自動記錄「需要核准」。
 

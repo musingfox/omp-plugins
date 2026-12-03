@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # render-decision.sh takes the highest viz version by semantic order, not by
 # string order (1.10.0 over 1.9.0), and hands that renderer's URL: line on.
-# Carried from the spiral package's render-decision test (dadb051).
+# Carried from the former render-decision test (dadb051).
 set -euo pipefail
 fail() { echo "  ✗ $*"; exit 1; }
 
