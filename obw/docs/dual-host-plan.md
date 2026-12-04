@@ -242,7 +242,7 @@ Pi 的 A2、延遲請求／session invalidation、tool continuation 去重、err
 
 ## 9. 2026-10-29 決定變更
 
-使用者在 2026-10-29 改變了兩項先前的決定，作為 `docs/overhaul-plan.md` 的 M0：
+使用者在 2026-10-29 改變了兩項先前的決定，作為當時整修規劃的 M0：
 
 - 檢查釘選的宿主版本改為 OMP 18.13.3 與 pi 1.4.0，與本機安裝一致。本機的 OMP 執行檔已自我更新到 18.13.3，但 `~/node_modules` 的 package 仍是 17.3.4；這次用 `bun add --exact` 把 package 補到 18.13.3。§8 的 Pi 驗收是在 1.1.0 上做的，當時沒有在 1.4.0 重做；同日稍晚才補上 §8 的 Pi 1.4.0 驗收。
 - OMP typecheck 改用 `skipLibCheck`，只限 omp 目標。18.13.3 的 published declaration graph 有 48 個自身錯誤：@huggingface/tokenizers 42 個、@huggingface/transformers 2 個、OMP 自己的套件 4 個；OBW 原始碼沒有錯誤。Pi、core 與 tools 的檢查仍不使用 skipLibCheck。設定見 `obw/tools/typecheck-config.mjs`，契約見 `obw/tools/typecheck-config.test.mjs`。
