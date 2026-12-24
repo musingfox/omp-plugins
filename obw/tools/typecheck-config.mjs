@@ -8,7 +8,7 @@ export function dependencyDeclarationPaths(host, name) {
 		const manifest = join(root, "package.json");
 		if (existsSync(manifest)) {
 			const pkg = JSON.parse(readFileSync(manifest, "utf8"));
-			if (pkg.name !== name || pkg.version !== host.version) throw new Error(`Expected ${name}@${host.version}, got ${pkg.name}@${pkg.version}`);
+			if (pkg.name !== name || pkg.version !== host.pkg.version) throw new Error(`Expected ${name}@${host.pkg.version}, got ${pkg.name}@${pkg.version}`);
 			const types = pkg.exports ? pkg.exports["."]?.types : pkg.types;
 			if (typeof types !== "string" || !existsSync(resolve(root, types))) throw new Error(`${name} has no official public types entry`);
 			console.log(`[typecheck:${host.id}] ${name}@${pkg.version}; root=${root}`);

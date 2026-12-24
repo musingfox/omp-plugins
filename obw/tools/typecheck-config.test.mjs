@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -72,4 +72,21 @@ test("Bun core check covers contracts and named host-free units without either a
 	]);
 	expect(config.compilerOptions).not.toHaveProperty("paths");
 	expect(config.compilerOptions).not.toHaveProperty("skipLibCheck");
+});
+
+test("host TUI declarations are matched to the installed host version, not a pinned number", () => {
+	const root = mkdtempSync(join(tmpdir(), "obw-tui-types-"));
+	try {
+		const host = join(root, "node_modules/@earendil-works/pi-coding-agent");
+		const tui = join(root, "node_modules/@earendil-works/pi-tui");
+		mkdirSync(host, { recursive: true });
+		mkdirSync(tui, { recursive: true });
+		writeFileSync(join(tui, "index.d.ts"), "export {};\n");
+		writeFileSync(join(tui, "package.json"), JSON.stringify({ name: "@earendil-works/pi-tui", version: "9.9.9", exports: { ".": { types: "./index.d.ts" } } }));
+		const fake = { id: "pi", name: "@earendil-works/pi-coding-agent", root: host, pkg: { name: "@earendil-works/pi-coding-agent", version: "9.9.9" } };
+		expect(tuiDeclarationPaths(fake)).toEqual({ "@earendil-works/pi-tui": [join(tui, "index.d.ts")] });
+		expect(() => tuiDeclarationPaths({ ...fake, pkg: { ...fake.pkg, version: "9.9.8" } })).toThrow("Expected @earendil-works/pi-tui@9.9.8, got @earendil-works/pi-tui@9.9.9");
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
 });
