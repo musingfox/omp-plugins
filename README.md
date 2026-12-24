@@ -37,6 +37,8 @@ omp plugin doctor
 
 Reload in-session: `/reload-plugins`.
 
+Check drift from upstream: `bash drift.sh` (read-only; set `CC_PLUGINS` if cc-plugins is not next to this checkout). "Behind" means upstream changed the package after its `omp.upstream` anchor, not that the change is unreviewed: the 2026-11-11 sync only advanced anchors of packages it modified.
+
 `obw` depends on kepano's [obsidian-skills](https://github.com/kepano/obsidian-skills) (`obsidian-cli` and related skills). That repo is third-party; native loading is a local `package.json` + `link`.
 
 ## Plugins
