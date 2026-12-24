@@ -24,3 +24,11 @@ test("CLI separates failure, timeout, error text, malformed JSON and empty rows"
 	expect(await cliJson(async () => ({ code: 0, killed: false, stdout: "[]", stderr: "" }), [])).toEqual([]);
 	await expect(cliOutput(async () => { throw new Error("timeout"); }, [])).rejects.toThrow("timeout");
 });
+test("CLI output keeps note bodies that contain Error: lines after the first line", async () => {
+	const note = "# Log\nsome text\nError: boom\nmore\nerror: lowercase\nERR code\nFile not found\n";
+	expect(await cliOutput(async () => ({ code: 0, killed: false, stdout: note, stderr: "" }), ["read"])).toBe(note);
+});
+test("CLI output starting with Error: still throws", async () => {
+	await expect(cliOutput(async () => ({ code: 0, killed: false, stdout: "Error: File x not found.", stderr: "" }), ["read"])).rejects.toThrow("Obsidian CLI failed");
+	await expect(cliOutput(async () => ({ code: 0, killed: false, stdout: "\n  Error: File x not found.\nbody", stderr: "" }), ["read"])).rejects.toThrow("Obsidian CLI failed");
+});

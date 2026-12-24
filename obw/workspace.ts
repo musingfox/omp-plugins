@@ -57,7 +57,7 @@ export function parseFrontMatter(source: string): { frontmatter: Record<string, 
 export async function cliOutput(exec: IssueExec, args: string[]): Promise<string> {
 	const result = asRecord(await exec("obsidian", args, { timeout: 15_000 }));
 	if (!result || typeof result.code !== "number" || typeof result.stdout !== "string" || typeof result.stderr !== "string" || typeof result.killed !== "boolean") throw new Error("Obsidian CLI returned invalid output");
-	if (result.killed || result.code !== 0 || result.stderr.trim() || /^(?:Error:|ERR\b|File not found\b)/im.test(result.stdout)) throw new Error(`Obsidian CLI failed: ${result.stderr || result.stdout || (result.killed ? "timeout" : result.code)}`);
+	if (result.killed || result.code !== 0 || result.stderr.trim() || /^\s*(?:Error:|ERR\b|File not found\b)/i.test(result.stdout)) throw new Error(`Obsidian CLI failed: ${result.stderr || result.stdout || (result.killed ? "timeout" : result.code)}`);
 	return result.stdout;
 }
 export async function cliJson(exec: IssueExec, args: string[]): Promise<unknown> {
