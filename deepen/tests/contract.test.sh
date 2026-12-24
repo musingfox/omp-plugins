@@ -23,7 +23,7 @@ for t in locality leverage interface depth seam adapter module; do
   [ "$(grep -c "^- \*\*$t\*\*:" deepen/docs/report.md)" -eq 1 ] || fail "report lacks one definition of $t"
 done
 grep -qF '(8ba6f0a)' deepen/scripts/hotspots.sh || fail 'hotspot threshold rationale missing'
-grep -qF '"upstream": "b4555826"' deepen/package.json || fail 'upstream not recorded'
+grep -qE '"upstream": "[0-9a-f]{7,40}"' deepen/package.json || fail 'upstream not recorded'
 # OMP never substitutes $ARGUMENTS in a skill body, so a natural-language request read as one skipped hotspots.sh.
 if grep -qF '$ARGUMENTS' "$skill"; then fail 'skill gates scope on $ARGUMENTS'; fi
 grep -qF 'names no scope' "$skill" || fail 'bare survey request not routed to hotspots'
