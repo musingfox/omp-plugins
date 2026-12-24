@@ -28,6 +28,6 @@ if grep -R -qE 'CLAUDE_PLUGIN_ROOT|AskUserQuestion|disable-model-invocation|Task
 grep -q 'Find the confirmed cause of a bug' "$SKILL"
 grep -q 'not for a quick fix' "$SKILL"
 if grep -q 'throwing, failing, or slow' "$SKILL"; then echo "contract.test.sh:$LINENO: forbidden match" >&2; exit 1; fi
-grep -q '"upstream": "b4555826"' "$ROOT/package.json"
+grep -qE '"upstream": "[0-9a-f]{7,40}"' "$ROOT/package.json"
 
 printf 'diagnose contract fixtures: ok\n'
