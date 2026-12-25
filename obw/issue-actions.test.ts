@@ -114,3 +114,75 @@ test("a refresh that briefly shortens the card does not move the reader's positi
 		expect(browser.render().join("\n")).toBe(before);
 	} finally { browser.dispose(); }
 });
+
+const diagramA = "graph TD; A-->B";
+const diagramB = "graph TD; C-->D";
+const fence = (diagram: string) => `\`\`\`mermaid\n${diagram}\n\`\`\``;
+const mermaidBrowser = async (card: () => string, termaid: (diagram: string) => string | Error) => {
+	const shCalls: string[] = [];
+	const exec: IssueExec = async (command, args) => {
+		if (command === "sh") {
+			shCalls.push(args[3]);
+			const result = termaid(args[3]);
+			if (result instanceof Error) throw result;
+			return output(result);
+		}
+		return output(args[1] === "base:query" ? '[{"title":"A","path":"pm/P/tasks/a.md"}]' : args[2].endsWith("dashboard.base") ? "views:\n - name: All Tasks\n" : card());
+	};
+	const browser = createIssueBrowser(config, exec, { changed() {}, close() {}, height: () => 40 });
+	await browser.start(""); browser.handleInput("down"); browser.handleInput("enter"); await browser.idle();
+	return { browser, shCalls };
+};
+
+test("an unchanged card refreshes without redrawing Mermaid or falling back to source", async () => {
+	const { browser, shCalls } = await mermaidBrowser(() => `---\ntitle: A\n---\n${fence(diagramA)}`, (d) => `DRAWN(${d})`);
+	try {
+		for (let i = 0; i < 3; i++) {
+			expect(browser.render().join("\n")).toContain(`DRAWN(${diagramA})`);
+			const states: string[] = [];
+			const sample = () => states.push(browser.render().join("\n"));
+			const refresh = browser.refresh(); sample(); await refresh; sample();
+			for (const state of states) { expect(state).toContain(`DRAWN(${diagramA})`); expect(state).not.toContain("```mermaid"); }
+		}
+		expect(shCalls.length).toBe(1);
+	} finally { browser.dispose(); }
+});
+
+test("a changed card is redrawn once, and a failed drawing is retried on the next refresh", async () => {
+	let diagram = diagramA;
+	let failing = true;
+	const { browser, shCalls } = await mermaidBrowser(() => `---\ntitle: A\n---\n${fence(diagram)}`, (d) => failing ? new Error("uvx missing") : `DRAWN(${d})`);
+	try {
+		await browser.refresh(); expect(shCalls.length).toBe(2);
+		expect(browser.render().join("\n")).toContain("```mermaid");
+		failing = false;
+		await browser.refresh(); expect(shCalls.length).toBe(3);
+		expect(browser.render().join("\n")).toContain(`DRAWN(${diagramA})`);
+		await browser.refresh(); expect(shCalls.length).toBe(3);
+		diagram = diagramB;
+		await browser.refresh(); expect(shCalls.length).toBe(4);
+		const text = browser.render().join("\n");
+		expect(text).toContain(`DRAWN(${diagramB})`); expect(text).not.toContain(`DRAWN(${diagramA})`);
+	} finally { browser.dispose(); }
+});
+
+test("with two diagrams, only the failing one is retried and the drawn one stays drawn", async () => {
+	let failing = true;
+	const { browser, shCalls } = await mermaidBrowser(() => `---\ntitle: A\n---\n${fence(diagramA)}\n\n${fence(diagramB)}`, (d) => d === diagramB && failing ? new Error("boom") : `DRAWN(${d})`);
+	try {
+		expect(shCalls.length).toBe(2);
+		for (let i = 0; i < 3; i++) {
+			const refresh = browser.refresh();
+			expect(browser.render().join("\n")).toContain(`DRAWN(${diagramA})`);
+			await refresh;
+			const text = browser.render().join("\n");
+			expect(text).toContain(`DRAWN(${diagramA})`); expect(text).toContain("C-->D");
+		}
+		expect(shCalls.filter((d) => d === diagramA).length).toBe(1);
+		expect(shCalls.filter((d) => d === diagramB).length).toBe(4);
+		failing = false;
+		await browser.refresh(); expect(shCalls.length).toBe(6);
+		await browser.refresh(); expect(shCalls.length).toBe(6);
+		expect(browser.render().join("\n")).toContain(`DRAWN(${diagramB})`);
+	} finally { browser.dispose(); }
+});
