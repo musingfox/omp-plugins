@@ -26,15 +26,40 @@ function bodyStart(lines: string[]): number {
 	return close < 0 ? 0 : close + 1;
 }
 
+const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+
+// Marks each line that opens, fills or closes a closed fence; an opener with no closer starts nothing.
+export function fencedLines(lines: string[]): boolean[] {
+	const fenced: boolean[] = new Array(lines.length).fill(false);
+	for (let at = 0; at < lines.length; at++) {
+		const open = FENCE_OPEN.exec(lines[at]);
+		// A backtick fence's info string cannot hold a backtick.
+		if (!open || (open[1][0] === "`" && open[2].includes("`"))) continue;
+		let end = at + 1;
+		while (end < lines.length) {
+			const close = FENCE_CLOSE.exec(lines[end]);
+			if (close && close[1][0] === open[1][0] && close[1].length >= open[1].length) break;
+			end++;
+		}
+		if (end === lines.length) continue;
+		for (let inside = at; inside <= end; inside++) fenced[inside] = true;
+		at = end;
+	}
+	return fenced;
+}
+
 export function tickAc(text: string, index: number, checked: boolean): Edit {
 	if (!Number.isInteger(index) || index < 1) return { refused: NO_BOX };
 	const lines = text.split("\n");
 	const start = bodyStart(lines);
-	const heading = lines.findIndex((line, at) => at >= start && AC_HEADING.test(line));
+	const fenced = fencedLines(lines);
+	const heading = lines.findIndex((line, at) => at >= start && !fenced[at] && AC_HEADING.test(line));
 	if (heading < 0) return { refused: NO_BOX };
 	let seen = 0;
 	for (let at = heading + 1; at < lines.length; at++) {
 		const line = lines[at];
+		if (fenced[at]) continue;
 		if (line.startsWith("# ") || line.startsWith("## ")) break;
 		if (!CHECKBOX.test(line)) continue;
 		seen += 1;
@@ -50,14 +75,15 @@ function lineProblem(line: string): string | null {
 	return line.trim() === "" || hasControl(line) ? LINE_REFUSAL : null;
 }
 
-// The Notes section runs to the next `#` or `##` heading, as the acceptance-criteria section does.
+// The Notes section runs to the next `#` or `##` heading, as the acceptance-criteria section does; lines in a code fence are never headings.
 export function appendNote(text: string, line: string): Edit {
 	if (lineProblem(line)) return { refused: LINE_REFUSAL };
 	const lines = text.split("\n");
-	const heading = lines.findIndex((value) => /^## Notes\s*$/.test(value));
+	const fenced = fencedLines(lines);
+	const heading = lines.findIndex((value, at) => !fenced[at] && /^## Notes\s*$/.test(value));
 	if (heading < 0) return { text: `${text}${text.endsWith("\n") ? "\n" : "\n\n"}## Notes\n- ${line}\n` };
 	let end = heading + 1;
-	while (end < lines.length && !lines[end].startsWith("# ") && !lines[end].startsWith("## ")) end++;
+	while (end < lines.length && (fenced[end] || (!lines[end].startsWith("# ") && !lines[end].startsWith("## ")))) end++;
 	let last = heading;
 	for (let at = heading + 1; at < end; at++) if (lines[at].trim() !== "") last = at;
 	lines.splice(last + 1, 0, `- ${line}`);
