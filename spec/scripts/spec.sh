@@ -15,6 +15,11 @@ field() {
   sed -n "s/^$2: *//p" "$1" | sed -n '1p'
 }
 
+# status with any trailing "  # comment" and trailing blanks removed.
+status_of() {
+  field "$1" status | sed -e 's/[[:space:]]#.*$//' -e 's/[[:space:]]*$//'
+}
+
 scopes() {
   awk '/^scope:/{s=1;next} /^[^ -]/{s=0} s && /^ *- /{sub(/^ *- */,"");gsub(/"/,"");print}' "$1"
 }
@@ -37,7 +42,7 @@ cmd_verify() {
   local red=0 debt=0 f id status verify
   while IFS= read -r f; do
     [ -n "$f" ] || continue
-    id=$(field "$f" id); status=$(field "$f" status); verify=$(field "$f" verify)
+    id=$(field "$f" id); status=$(status_of "$f"); verify=$(field "$f" verify)
     if [ "$status" != accepted ]; then
       echo "SKIP  $id ($status)"
     elif [ "${verify%%:*}" = check ]; then
@@ -58,7 +63,7 @@ cmd_slice() {
   local f id p g
   while IFS= read -r f; do
     [ -n "$f" ] || continue
-    [ "$(field "$f" status)" = accepted ] || continue
+    [ "$(status_of "$f")" = accepted ] || continue
     id=$(field "$f" id)
     for p in "$@"; do
       while IFS= read -r g; do
