@@ -17,7 +17,7 @@ if ! git rev-parse --git-dir >/dev/null 2>&1; then
 fi
 
 if git rev-parse --verify --quiet HEAD >/dev/null; then
-  log=$(git log -n "$n" --no-merges --name-only --pretty=format:'COMMIT')
+  log=$(git -c core.quotePath=false log -n "$n" --no-merges --name-only --pretty=format:'COMMIT')
 else
   log=""
 fi
@@ -33,7 +33,7 @@ ranked=$(
       else b = a[1] "/" a[2]
       if (!(b in seen)) { seen[b] = 1; print b }
     }
-  ' | sort | uniq -c | sort -k1,1nr -k2,2 | awk '{ print $1, $2 }' | head -n 5
+  ' | LC_ALL=C sort | LC_ALL=C uniq -c | LC_ALL=C sort -k1,1nr -k2 | awk '{ n = $1; sub(/^ *[0-9]+ /, ""); print n, $0 }' | head -n 5
 )
 top=0
 if [ -n "$ranked" ]; then top=$(printf '%s\n' "$ranked" | awk 'NR==1 { print $1 }'); fi
@@ -44,4 +44,4 @@ if [ "$window" -ge 10 ] && [ "$share" -ge 25 ]; then scope=hotspot; else scope=w
 printf 'window: %s\n' "$window"
 printf 'top-share: %s\n' "$share"
 printf 'scope: %s\n' "$scope"
-[ -n "$ranked" ] && printf '%s\n' "$ranked"
+if [ -n "$ranked" ]; then printf '%s\n' "$ranked"; fi
