@@ -136,3 +136,26 @@ describe('pr-review structural invariants', () => {
         expect(serializeModel(model)).toBe(md);
     });
 });
+
+describe('pr-review frontmatter preserved verbatim', () => {
+    const BODY = ['## High', '', '### Finding', '- status: open', ''].join('\n');
+    const wrap = (lines) => ['---', ...lines, '---', '', BODY].join('\n');
+    const cases = {
+        'colon-space in quoted title': wrap(['title: "PR #482: OAuth"']),
+        'inner quotes at value start': wrap(['title: Fix the "quoted"']),
+        'block list under key': wrap(['title: T', 'tags:', '  - a', '  - b']),
+        'no frontmatter': BODY,
+        'comment line': wrap(['title: T', '# note', 'viz: pr-review']),
+    };
+    for (const [name, md] of Object.entries(cases)) {
+        test(`${name}: serialize(parse(md)) === md`, () => {
+            expect(serializeModel(parseModel(md))).toBe(md);
+        });
+    }
+    test('quoted title is unquoted for display', () => {
+        expect(parseModel(cases['colon-space in quoted title']).fm.title).toBe('PR #482: OAuth');
+    });
+    test('unmatched quotes are kept in display value', () => {
+        expect(parseModel(cases['inner quotes at value start']).fm.title).toBe('Fix the "quoted"');
+    });
+});
