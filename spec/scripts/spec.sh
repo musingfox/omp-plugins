@@ -41,7 +41,7 @@ cmd_verify() {
     if [ "$status" != accepted ]; then
       echo "SKIP  $id ($status)"
     elif [ "${verify%%:*}" = check ]; then
-      if bash -c "${verify#check:}" >/dev/null 2>&1; then
+      if bash -c "${verify#check:}" </dev/null >/dev/null 2>&1; then
         echo "PASS  $id"
       else
         echo "FAIL  $id -- ${verify#check:}"; red=1
