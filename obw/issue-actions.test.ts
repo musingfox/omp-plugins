@@ -71,3 +71,46 @@ test("filters and priority sorting preserve canonical card indices", () => {
 	expect(visibleIssueRows(state).map((row) => row.cardIndex)).toEqual([0, 1]);
 	expect(visibleIssueRows({ ...state, priority: "low" }).map((row) => row.cardIndex)).toEqual([1]);
 });
+
+const scrollBrowser = async (lineCount: () => number) => {
+	const exec: IssueExec = async (_command, args) => output(args[1] === "base:query" ? '[{"title":"A","path":"pm/P/tasks/a.md"}]' : args[2].endsWith("dashboard.base") ? "views:\n - name: All Tasks\n" : `---\ntitle: A\n---\n${Array.from({ length: lineCount() }, (_, i) => `line ${i}`).join("\n")}`);
+	const browser = createIssueBrowser(config, exec, { changed() {}, close() {}, height: () => 16 });
+	await browser.start(""); browser.handleInput("down"); browser.handleInput("enter"); await browser.idle();
+	return browser;
+};
+const press = (browser: Awaited<ReturnType<typeof scrollBrowser>>, key: string, times: number) => { for (let i = 0; i < times; i++) browser.handleInput(key); };
+
+test("extra Down presses past the bottom of a card do not accumulate", async () => {
+	const browser = await scrollBrowser(() => 35);
+	try {
+		const top = browser.render().join("\n");
+		press(browser, "down", 100);
+		const bottom = browser.render().join("\n");
+		expect(bottom).not.toBe(top);
+		browser.handleInput("up");
+		expect(browser.render().join("\n")).not.toBe(bottom);
+	} finally { browser.dispose(); }
+});
+
+test("extra Up presses at the top of a card do not accumulate", async () => {
+	const browser = await scrollBrowser(() => 35);
+	try {
+		const top = browser.render().join("\n");
+		press(browser, "up", 100);
+		expect(browser.render().join("\n")).toBe(top);
+		browser.handleInput("down");
+		expect(browser.render().join("\n")).not.toBe(top);
+	} finally { browser.dispose(); }
+});
+
+test("a refresh that briefly shortens the card does not move the reader's position", async () => {
+	let lines = 35;
+	const browser = await scrollBrowser(() => lines);
+	try {
+		press(browser, "down", 15);
+		const before = browser.render().join("\n");
+		lines = 5; await browser.refresh(); browser.render();
+		lines = 35; await browser.refresh();
+		expect(browser.render().join("\n")).toBe(before);
+	} finally { browser.dispose(); }
+});
