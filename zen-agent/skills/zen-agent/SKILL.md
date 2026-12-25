@@ -62,7 +62,9 @@ the browser part of the task is done, so the user, another agent or
 1. Ask the user whether to copy that site's cookies from their everyday Zen.
 2. If yes: call `mcp__zen_close_firefox_session`, then run `$OMP_PLUGIN_ROOT/bin/zen-agent cookies DOMAIN`
    (for example `github.com`; it also covers subdomains). The user's yes in step 1 is
-   the only approval; do not run it without one. Exit 3 means the session was still held.
+   the only approval; do not run it without one. Exit 3 means the session was still held. Only regular first-party cookies are copied:
+   a site you are logged in to only inside a Zen container tab, or only through
+   Partitioned cookies, will still show a login.
 3. If no, or the site still shows a login: hand it over (below).
 
 ## Hand over a critical step
