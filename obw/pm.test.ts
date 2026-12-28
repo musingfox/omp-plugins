@@ -145,3 +145,30 @@ test("calls that arrive together run one after another", async () => {
 	expect(results.every((result) => result.ok)).toBe(true);
 	expect(files.get(path)).toBe(card.replace("- [ ] first", "- [x] first").replace("- 中文 [[Target]]\n", "- 中文 [[Target]]\n- n\n").replace("status: todo", "status: done"));
 });
+
+const fenced = "---\ntitle: A\nstatus: todo\n---\n\n## Acceptance Criteria\n\n- [ ] one\n```sh\n# setup\n- [ ] example\n```\n- [ ] two\n\n## Notes\n\n- first\n```sh\n# keep\necho hi\n```\n- second\n\n## Agent\n";
+
+test("tickAc skips boxes and # lines inside a code fence", () => {
+	expect(tickAc(fenced, 2, true)).toEqual({ text: fenced.replace("- [ ] two", "- [x] two") });
+	expect(tickAc(fenced, 3, true)).toHaveProperty("refused");
+});
+
+test("tickAc skips a fake acceptance heading inside a code fence", () => {
+	const text = "```md\n## Acceptance Criteria\n- [ ] fake\n```\n\n## Acceptance Criteria\n- [ ] real\n";
+	expect(tickAc(text, 1, true)).toEqual({ text: text.replace("- [ ] real", "- [x] real") });
+});
+
+test("appendNote appends after a fence inside Notes, not within it", () => {
+	expect(appendNote(fenced, "new")).toEqual({ text: fenced.replace("- second\n", "- second\n- new\n") });
+});
+
+test("appendNote skips a fake Notes heading inside a code fence", () => {
+	const text = "```md\n## Notes\n```\n\n## Notes\n- a\n";
+	expect(appendNote(text, "b")).toEqual({ text: "```md\n## Notes\n```\n\n## Notes\n- a\n- b\n" });
+});
+
+test("an unclosed fence is treated as ordinary lines", () => {
+	const text = "## Acceptance Criteria\n- [ ] one\n```sh\n## Notes\n- a\n";
+	expect(tickAc(text, 2, true)).toHaveProperty("refused");
+	expect(appendNote(text, "b")).toEqual({ text: "## Acceptance Criteria\n- [ ] one\n```sh\n## Notes\n- a\n- b\n" });
+});
