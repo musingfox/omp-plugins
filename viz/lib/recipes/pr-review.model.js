@@ -7,17 +7,19 @@
 function createPRReviewModel(marked) {
     function parseFrontmatter(md) {
         var m = md.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
-        if (!m) return { fm: {}, fmOrder: [], body: md };
+        if (!m) return { fm: {}, fmOrder: [], raw: null, body: md };
         var fm = {}, order = [];
         m[1].split('\n').forEach(function(line) {
             var kv = line.match(/^([^:]+?):\s*(.*)$/);
             if (kv) {
                 var k = kv[1].trim();
-                fm[k] = kv[2].trim().replace(/^["']|["']$/g, '');
+                fm[k] = kv[2].trim().replace(/^(?:"([\s\S]*)"|'([\s\S]*)')$/, function(_, d, s) {
+                    return d !== undefined ? d : s;
+                });
                 order.push(k);
             }
         });
-        return { fm: fm, fmOrder: order, body: m[2] };
+        return { fm: fm, fmOrder: order, raw: m[1], body: m[2] };
     }
 
     function extractItemText(item) {
@@ -35,7 +37,7 @@ function createPRReviewModel(marked) {
         var fm = parseFrontmatter(md);
         var tokens = marked.lexer(fm.body);
         var model = {
-            fm: fm.fm, fmOrder: fm.fmOrder,
+            fm: fm.fm, fmOrder: fm.fmOrder, fmRaw: fm.raw,
             summary: '', sections: []
         };
         var curSection = null, curFinding = null, inSummary = false;
@@ -73,11 +75,10 @@ function createPRReviewModel(marked) {
     }
 
     function serializeModel(model) {
-        var out = '---\n';
-        model.fmOrder.forEach(function(k) {
-            out += k + ': ' + model.fm[k] + '\n';
-        });
-        out += '---\n\n';
+        var out = '';
+        if (model.fmRaw !== null && model.fmRaw !== undefined) {
+            out += '---\n' + model.fmRaw + '\n---\n\n';
+        }
         if (model.summary && model.summary.trim()) {
             out += '# Summary\n\n' + model.summary.trim() + '\n\n';
         }
