@@ -138,7 +138,7 @@ From the repository root:
 
 Install the locked development dependencies first:
 `bun install --cwd obw --frozen-lockfile --omit peer --ignore-scripts`.
-The OMP SDK is pinned to 19.2.1 for checks; it does not replace the installed
+The OMP SDK is pinned to 19.8.14 for checks; it does not replace the installed
 `omp` executable. Pi checks also resolve GenAI's optional MCP type dependency
 from the repo's pinned development SDK, without changing the global Pi install.
 

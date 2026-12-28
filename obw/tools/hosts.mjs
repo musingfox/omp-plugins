@@ -3,7 +3,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const hosts = {
-	omp: { executable: "omp", name: "@oh-my-pi/pi-coding-agent", version: "19.2.1", entry: "index.ts" },
+	omp: { executable: "omp", name: "@oh-my-pi/pi-coding-agent", version: "19.8.14", entry: "index.ts" },
 	pi: { executable: "pi", name: "@earendil-works/pi-coding-agent", entry: "pi.ts" },
 };
 

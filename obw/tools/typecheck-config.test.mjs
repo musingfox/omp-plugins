@@ -44,7 +44,7 @@ test("Bun type reference root resolves only the official Node 26 alias", () => {
 	}
 });
 
-test("OMP 19.2.1 source check uses official SDK, TUI and native exports with its existing library-check policy", () => {
+test("OMP 19.8.14 source check uses official SDK, TUI and native exports with its existing library-check policy", () => {
 	const host = installedHost("omp");
 	const root = mkdtempSync(join(tmpdir(), "obw-omp-types-"));
 	let config;
