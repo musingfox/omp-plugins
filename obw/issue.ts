@@ -100,7 +100,7 @@ export async function renderMermaidFallback(text: string, exec: IssueExec, timeo
 }
 
 /** Host-free rendering; adapters supply their own terminal-column fitter. */
-export function createIssueComponent(state: IssueState, onChange: (next: IssueState) => void, fitLine: (text: string, width: number) => string = sanitizeText): IssueComponent {
+export function createIssueComponent(state: IssueState, onChange: (next: IssueState) => void, fitLine: (text: string, width: number) => string = sanitizeText, maxScroll?: () => number): IssueComponent {
   const update = (next: IssueState) => { state = next; onChange(next); };
   const safe = (value: unknown) => sanitizeText(value, Number.MAX_SAFE_INTEGER);
   return {
@@ -141,7 +141,7 @@ export function createIssueComponent(state: IssueState, onChange: (next: IssueSt
       }
       if (state.mode === "card" && ["up", "down", "pageup", "pagedown", "j", "k"].includes(key)) {
         const delta = ["up", "pageup", "k"].includes(key) ? -1 : 1;
-        return update({ ...state, scroll: Math.max(0, (state.scroll ?? 0) + delta * (key.startsWith("page") ? 10 : 1)) });
+        return update({ ...state, scroll: Math.max(0, Math.min(state.scroll ?? 0, maxScroll?.() ?? Infinity) + delta * (key.startsWith("page") ? 10 : 1)) });
       }
       const rows = state.mode === "cards" ? visibleIssueRows(state) : undefined;
       const max = Math.max(0, state.mode === "views" ? state.views.length - 1 : (rows?.length ?? state.cards.length) - 1);
@@ -238,6 +238,7 @@ export function createIssueBrowser(config: WorkspaceConfig, exec: IssueExec, opt
       if (rendered !== body) settle(id, { body: rendered });
     } catch (error) { fail(id, error); }
   };
+  let maxScroll = Infinity;
   const component = createIssueComponent(current, (next) => {
     const navigation = next.mode !== current.mode || next.view !== current.view || (next.mode === "card" && next.selected !== current.selected);
     if (current.mode === "card" && next.mode === "cards") {
@@ -260,7 +261,7 @@ export function createIssueBrowser(config: WorkspaceConfig, exec: IssueExec, opt
       }
     }
     changed();
-  }, options.fitLine);
+  }, options.fitLine, () => maxScroll);
   const openRelated = (path: string) => {
     const id = request();
     rawBody = ""; rawPath = "";
@@ -308,7 +309,8 @@ export function createIssueBrowser(config: WorkspaceConfig, exec: IssueExec, opt
       let lines = component.render(width);
       if (current.mode === "card") {
         const height = Math.max(8, (options.height?.() ?? 24) - 8);
-        const offset = Math.min(current.scroll ?? 0, Math.max(0, lines.length - height));
+        maxScroll = Math.max(0, lines.length - height);
+        const offset = Math.min(current.scroll ?? 0, maxScroll);
         lines = lines.slice(offset, offset + height);
         lines.push(...(current.links ?? []).map((link, index) => `${index === (current.linkSelected ?? 0) ? "▶" : " "} ${link.label}${link.path ? "" : " (unavailable or outside project)"}`));
         lines.push(`${isTaskPath(current.cardPath, config.project) ? sent.has(current.cardPath) ? "Sent to agent" : "w Work on this card" : "Read-only relation"} · o Open in browser`);
