@@ -76,7 +76,15 @@ export function parseCardBody(raw: string): { header: string[]; body: string; ac
 export function nextIssueRequest(state: IssueState): IssueState {
   return { ...state, request: state.request + 1, status: "Loading…" };
 }
-export async function renderMermaidFallback(text: string, exec: IssueExec, timeout = 5000): Promise<string> {
+const MERMAID_TYPE = /^(graph|flowchart|sequenceDiagram|stateDiagram|classDiagram|erDiagram|gantt|pie)\b/i;
+function mermaidDiagrams(text: string): string[] {
+  return [...String(text).matchAll(/```mermaid[ \t]*\n([\s\S]*?)```/gi)].map((match) => match[1].trim()).filter((diagram) => MERMAID_TYPE.test(diagram));
+}
+/** Replaces fences already drawn in `cache` without running termaid. */
+function applyMermaidCache(text: string, cache: Map<string, string>): string {
+  return String(text).replace(/```mermaid[ \t]*\n([\s\S]*?)```/gi, (block, body: string) => cache.get(body.trim()) ?? block);
+}
+export async function renderMermaidFallback(text: string, exec: IssueExec, timeout = 5000, cache?: Map<string, string>): Promise<string> {
   const source = String(text);
   const fence = /```mermaid[ \t]*\n([\s\S]*?)```/gi;
   if (!fence.test(source)) return source;
@@ -87,13 +95,15 @@ export async function renderMermaidFallback(text: string, exec: IssueExec, timeo
     match = fence.exec(source);
     if (!match) break;
     const diagram = match[1].trim();
-    if (!/^(graph|flowchart|sequenceDiagram|stateDiagram|classDiagram|erDiagram|gantt|pie)\b/i.test(diagram)) continue;
+    if (!MERMAID_TYPE.test(diagram)) continue;
+    const known = cache?.get(diagram);
+    if (known !== undefined) { rendered = rendered.replace(match[0], () => known); continue; }
     try {
       const result = await Promise.race([
         exec("sh", ["-c", "f=$(mktemp -t omp-termaid.XXXXXX); trap 'rm -f \"$f\"' EXIT; printf '%s' \"$1\" >\"$f\"; uvx termaid@0.9.0 --width 80 <\"$f\"", "sh", diagram], { timeout }),
       ]);
       const output = typeof result === "string" ? result : result && typeof result === "object" && "stdout" in result && typeof result.stdout === "string" ? result.stdout : "";
-      if (output.trim()) rendered = rendered.replace(match[0], output.trim());
+      if (output.trim()) { rendered = rendered.replace(match[0], () => output.trim()); cache?.set(diagram, output.trim()); }
     } catch { /* preserve failed block */ }
   }
   return rendered;
@@ -185,6 +195,7 @@ export function createIssueBrowser(config: WorkspaceConfig, exec: IssueExec, opt
   let rawBody = "";
   let rawPath = "";
   const trail: string[] = [];
+  const drawn = new Map<string, string>();
   const sent = new Set<string>();
   const pending = new Set<Promise<void>>();
   const dashboardPath = `pm/${config.project}/dashboard.base`;
@@ -218,7 +229,10 @@ export function createIssueBrowser(config: WorkspaceConfig, exec: IssueExec, opt
       const { frontmatter } = parseFrontMatter(body);
       if (closed || id !== generation) return;
       rawBody = body; rawPath = path;
-      settle(id, { body, cardPath: path, status: undefined });
+      const keep = new Set(mermaidDiagrams(body));
+      for (const key of [...drawn.keys()]) if (!keep.has(key)) drawn.delete(key);
+      const shown = applyMermaidCache(body, drawn);
+      settle(id, { body: shown, cardPath: path, status: undefined });
       const refs = ["parent", "blocked_by", "related"].flatMap((kind) => {
         const value = frontmatter[kind];
         return (Array.isArray(value) ? value : [value]).filter((item): item is string => typeof item === "string" && !!item.trim()).map((value) => ({ kind, value }));
@@ -234,8 +248,9 @@ export function createIssueBrowser(config: WorkspaceConfig, exec: IssueExec, opt
         settle(id, { links, linkSelected: Math.max(0, links.findIndex((link) => focused && link.path === focused)) });
       } else settle(id, { links: [], linkSelected: 0 });
       if (closed || id !== generation) return;
-      const rendered = await renderMermaidFallback(body, exec);
-      if (rendered !== body) settle(id, { body: rendered });
+      if (!keep.size || [...keep].every((key) => drawn.has(key))) return;
+      const rendered = await renderMermaidFallback(body, exec, undefined, drawn);
+      if (rendered !== shown) settle(id, { body: rendered });
     } catch (error) { fail(id, error); }
   };
   let maxScroll = Infinity;
