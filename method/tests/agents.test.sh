@@ -21,3 +21,5 @@ for f in "$AGENTS"/*.md; do
   assert_eq "" "$(grep -m1 '^tools:' <<<"$head" | grep -E '[A-Z]' || true)" "$base: tool names are lowercase"
 done
 assert_eq "4" "$n" "four agent definitions"
+# Upstream eda3fd0a: low skipped checks, so prototype runs at medium.
+assert_eq "thinkingLevel: medium" "$(fm "$AGENTS/method-prototype.md" | grep -m1 '^thinkingLevel:')" "prototype: thinkingLevel medium"

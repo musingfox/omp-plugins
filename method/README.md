@@ -2,7 +2,7 @@
 
 [Experimental] One skill that teaches a session to act as one **node** of a contract tree: take a contract from the layer above, deliver it itself or split it into sub-contracts it writes, dispatch them, route what comes back, and report up in a fixed shape. A question that is not yet a contract is narrowed into one first. `skills/method/SKILL.md` is the entry and links the rest.
 
-Ported from cc-plugins `method` at `b4555826` (`package.json` `omp.upstream`).
+Ported from cc-plugins `method`; the upstream commit it was last synced to is `omp.upstream` in `package.json`.
 
 ## Contents
 
